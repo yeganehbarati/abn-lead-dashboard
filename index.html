@@ -243,6 +243,8 @@
   .company-row { grid-template-columns: 1fr auto auto auto auto; }
   .company-country { color: var(--abn-muted); font-size: 0.7rem; }
   .closed-card .company-name { color: var(--abn-muted); }
+  .lost-card .company-name { color: #b23b3b; }
+  .lost-card .card-name { color: #b23b3b; }
   .days-tag { font-size: 0.66rem; white-space: nowrap; padding: 1px 6px; border-radius: 8px; }
   .days-tag.ok { color: #2e8b57; background: #eaf7ef; }
   .days-tag.soon { color: #c77700; background: #fff3e0; }
@@ -439,10 +441,11 @@ try {
 } catch (e) {}
 function savePhases() { try { localStorage.setItem("abnLeadPhases", JSON.stringify([...filters.phases])); } catch (e) {} }
 // Rows that pass the phase filter (no phase selected = everything).
-function phaseRows() {
-  if (!filters.phases.size) return allRows;
-  return allRows.filter(r => r.phase !== null && filters.phases.has(r.phase));
-}
+function isLost(r) { return String(r.status || "").trim().toLowerCase() === "lost"; }
+function phaseMatch(r) { return !filters.phases.size || (r.phase !== null && filters.phases.has(r.phase)); }
+// Leads only: lost projects are left out and counted separately.
+function leadRows() { return allRows.filter(r => !isLost(r)); }
+function phaseRows() { return allRows.filter(r => !isLost(r) && phaseMatch(r)); }
 
 function weeksToPhase(raw) {
   if (!raw) return null;
@@ -856,7 +859,7 @@ function renderSource() {
 function renderPhaseFilter() {
   const el = document.getElementById("phaseFilter");
   const counts = [0, 0, 0, 0, 0];
-  allRows.forEach(r => { if (r.phase !== null) counts[r.phase]++; });
+  leadRows().forEach(r => { if (r.phase !== null) counts[r.phase]++; });
   el.innerHTML = `<span class="phase-filter-label">Phase</span>` +
     counts.map((n, p) => `<button class="phase-chip${filters.phases.has(p) ? " on" : ""}" data-phase="${p}">
         <span class="chip-dot" style="background:${PHASE_COLORS[p]}"></span>Phase ${p}<span class="chip-count">${n}</span></button>`).join("") +
@@ -1005,13 +1008,34 @@ function renderCards() {
     container.appendChild(card);
   }
 
+  const lostRows = allRows.filter(r => isLost(r) && phaseMatch(r) && (!filters.country || r.country === filters.country) &&
+    (!search || r.company.toLowerCase().includes(search) || r.country.toLowerCase().includes(search)));
+  if (lostRows.length) {
+    const card = document.createElement("div");
+    card.className = "country-card closed-card lost-card";
+    card.style.borderTopColor = "#d9534f";
+    card.innerHTML = `
+      <div class="card-header">
+        <div class="card-title">
+          <span class="card-swatch" style="background:#d9534f"></span>
+          <span class="card-name">Lost projects</span>
+          <span class="card-expand" title="Expand">⤢</span>
+        </div>
+        <span class="card-count">${lostRows.length}</span>
+      </div>
+      <div class="card-body">${lostRows.map(r => companyRowHtml(r, r.country)).join("")}</div>`;
+    container.appendChild(card);
+  }
+  const lostTotal = allRows.filter(isLost).length;
+
   document.getElementById("resultsMeta").textContent =
     filters.country
       ? `${totalVisible} companies in ${filters.country}`
-      : `${totalVisible} of ${allRows.length} companies across ${countriesShown} countries` +
-        (filters.phases.size ? ` · Phase ${[...filters.phases].sort().join(", ")}` : "");
+      : `${totalVisible} of ${leadRows().length} leads across ${countriesShown} countries` +
+        (filters.phases.size ? ` · Phase ${[...filters.phases].sort().join(", ")}` : "") +
+        (lostTotal ? ` · ${lostTotal} lost (not counted)` : "");
 
-  if (!countriesShown && !closedRows.length) {
+  if (!countriesShown && !closedRows.length && !lostRows.length) {
     container.innerHTML = `<div class="empty-state">No companies match these filters.</div>`;
   }
 }
