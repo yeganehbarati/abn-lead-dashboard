@@ -250,14 +250,16 @@
   .status-card { box-shadow:none; border-top-width:0 !important; }
   .status-card .card-icon { width:20px; height:20px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
     font-size:11px; font-weight:700; color:white; flex-shrink:0; }
-  .status-card .company-status, .status-card .days-tag, .status-card .src-tag { display:none; }
-  .status-card .company-row { grid-template-columns: 1fr auto; }
+  .status-card .company-status, .status-card .days-tag { display:none; }
+  .status-card .company-row { grid-template-columns: 1fr auto auto; }
   .status-card .company-country { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:9px; font-size:0.66rem; }
-  .closed-card { background:#f7f9fa; border:1.5px dashed #b9c4ca; }
-  .closed-card .card-header { background:#eef2f4; border-bottom:1px dashed #cfd8dc; }
-  .closed-card .card-name { color:#5b6b73; }
-  .closed-card .card-icon { background:#8f9ca3; }
-  .closed-card .company-country { background:#e3e9ec; color:#5b6b73; }
+  .closed-card { background:#f3fbf5; border:1.5px solid #bfe3c9; }
+  .closed-card .card-header { background:#e4f5e9; border-bottom:1px solid #cdebd6; }
+  .closed-card .card-name, .closed-card .company-name { color:#2e7d4f; }
+  .closed-card .card-icon { background:#3fa66a; }
+  .closed-card .card-count { background:#cdebd6; color:#2e7d4f; }
+  .closed-card .company-row:hover { background:#e9f7ee; }
+  .closed-card .company-country { background:#d8f0e0; color:#2e7d4f; }
   .lost-card { background:#fff7f7; border:1.5px solid #f2bcb9; }
   .lost-card .card-header { background:#fde9e8; border-bottom:1px solid #f6cfcc; }
   .lost-card .card-name, .lost-card .company-name { color:#b23b3b; }
