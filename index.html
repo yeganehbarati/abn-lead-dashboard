@@ -174,6 +174,16 @@
     background: white;
   }
   .controls input[type="text"]:focus { border-color: var(--abn-teal); }
+  .controls { display:flex; flex-wrap:wrap; align-items:center; gap:14px; }
+  .phase-filter { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+  .phase-filter-label { font-family:var(--font-heading); font-size:0.7rem; font-weight:600; letter-spacing:0.5px; text-transform:uppercase; color:var(--abn-muted); margin-right:2px; }
+  .phase-chip { display:inline-flex; align-items:center; gap:6px; font-family:var(--font-heading); font-size:0.75rem; font-weight:600;
+    padding:7px 12px; border-radius:16px; cursor:pointer; border:1.5px solid #dde8ec; background:white; color:var(--abn-navy); transition:all .15s; }
+  .phase-chip:hover { border-color:var(--abn-teal); }
+  .phase-chip .chip-dot { width:8px; height:8px; border-radius:50%; }
+  .phase-chip .chip-count { font-weight:400; color:var(--abn-muted); font-size:0.7rem; }
+  .phase-chip.on { background:var(--abn-navy); border-color:var(--abn-navy); color:white; }
+  .phase-chip.on .chip-count { color:var(--abn-light-cyan); }
   .results-meta { font-size: 0.75rem; color: var(--abn-muted); margin-bottom: 18px; }
 
   /* ---------- Country cards ---------- */
@@ -397,6 +407,7 @@
   <div class="companies-section">
     <div class="controls">
       <input type="text" id="searchBox" placeholder="Search company or country…">
+      <div class="phase-filter" id="phaseFilter"></div>
     </div>
     <div class="results-meta" id="resultsMeta"></div>
     <div class="card-grid" id="cardGrid"></div>
@@ -421,7 +432,17 @@ function countryColor(index) {
 }
 
 let allRows = [];
-let filters = { country: null, search: "" };
+let filters = { country: null, search: "", phases: new Set() };
+try {
+  const saved = JSON.parse(localStorage.getItem("abnLeadPhases") || "[]");
+  if (Array.isArray(saved)) saved.forEach(p => filters.phases.add(p));
+} catch (e) {}
+function savePhases() { try { localStorage.setItem("abnLeadPhases", JSON.stringify([...filters.phases])); } catch (e) {} }
+// Rows that pass the phase filter (no phase selected = everything).
+function phaseRows() {
+  if (!filters.phases.size) return allRows;
+  return allRows.filter(r => r.phase !== null && filters.phases.has(r.phase));
+}
 
 function weeksToPhase(raw) {
   if (!raw) return null;
@@ -609,11 +630,13 @@ function hideError() { document.getElementById("errorBanner").style.display = "n
 
 function getCountryCounts() {
   const counts = {};
-  allRows.forEach(r => { counts[r.country] = (counts[r.country] || 0) + 1; });
+  phaseRows().forEach(r => { counts[r.country] = (counts[r.country] || 0) + 1; });
   return Object.entries(counts).sort((a, b) => b[1] - a[1]);
 }
 
 function render() {
+  if (filters.country && !phaseRows().some(r => r.country === filters.country)) filters.country = null;
+  renderPhaseFilter();
   renderRing();
   renderSource();
   renderPipeline();
@@ -777,7 +800,8 @@ function liBreakdownHtml(rows, color, max) {
 const SOURCE_LABELS = { Yeganeh: "Automated activities", Olivier: "Olivier's manual activities", Unassigned: "Unassigned" };
 const SOURCE_COLORS = { Yeganeh: "#ff6b9a", Olivier: "#6c5ce7", Unassigned: "#c9cfd3" };
 function renderSource() {
-  const rows = filters.country ? allRows.filter(r => r.country === filters.country) : allRows;
+  const base = phaseRows();
+  const rows = filters.country ? base.filter(r => r.country === filters.country) : base;
   const total = rows.length;
   const counts = { Yeganeh: 0, Olivier: 0, Unassigned: 0 };
   rows.forEach(r => { counts[r.source || "Unassigned"]++; });
@@ -828,10 +852,28 @@ function renderSource() {
     : `<div class="camp-note">No Yeganeh leads${filters.country ? " in " + escapeHtml(filters.country) : ""}.</div>`;
 }
 
+/* ---------- Phase filter ---------- */
+function renderPhaseFilter() {
+  const el = document.getElementById("phaseFilter");
+  const counts = [0, 0, 0, 0, 0];
+  allRows.forEach(r => { if (r.phase !== null) counts[r.phase]++; });
+  el.innerHTML = `<span class="phase-filter-label">Phase</span>` +
+    counts.map((n, p) => `<button class="phase-chip${filters.phases.has(p) ? " on" : ""}" data-phase="${p}">
+        <span class="chip-dot" style="background:${PHASE_COLORS[p]}"></span>Phase ${p}<span class="chip-count">${n}</span></button>`).join("") +
+    (filters.phases.size ? `<button class="clear-link" id="clearPhases">Clear</button>` : "");
+  el.querySelectorAll(".phase-chip").forEach(btn => btn.addEventListener("click", () => {
+    const p = Number(btn.dataset.phase);
+    filters.phases.has(p) ? filters.phases.delete(p) : filters.phases.add(p);
+    savePhases(); render();
+  }));
+  const clear = document.getElementById("clearPhases");
+  if (clear) clear.addEventListener("click", () => { filters.phases.clear(); savePhases(); render(); });
+}
+
 /* ---------- Ring chart ---------- */
 function renderRing() {
   const sorted = getCountryCounts();
-  const total = allRows.length;
+  const total = phaseRows().length;
   const svg = document.getElementById("ringSvg");
   const cx = 100, cy = 100, r = 80, strokeW = 28;
   const circumference = 2 * Math.PI * r;
@@ -916,7 +958,7 @@ function renderCards() {
 
   visibleCountries.forEach(([country], i) => {
     const countryMatches = !search || country.toLowerCase().includes(search);
-    const companies = allRows.filter(r =>
+    const companies = phaseRows().filter(r =>
       r.country === country && !isClosed(r) && (countryMatches || r.company.toLowerCase().includes(search))
     );
     if (!companies.length) return;
@@ -943,7 +985,7 @@ function renderCards() {
     container.appendChild(card);
   });
 
-  const closedRows = allRows.filter(r => isClosed(r) && (!filters.country || r.country === filters.country) &&
+  const closedRows = phaseRows().filter(r => isClosed(r) && (!filters.country || r.country === filters.country) &&
     (!search || r.company.toLowerCase().includes(search) || r.country.toLowerCase().includes(search)));
   if (closedRows.length) {
     totalVisible += closedRows.length;
@@ -966,7 +1008,8 @@ function renderCards() {
   document.getElementById("resultsMeta").textContent =
     filters.country
       ? `${totalVisible} companies in ${filters.country}`
-      : `${totalVisible} of ${allRows.length} companies across ${countriesShown} countries`;
+      : `${totalVisible} of ${allRows.length} companies across ${countriesShown} countries` +
+        (filters.phases.size ? ` · Phase ${[...filters.phases].sort().join(", ")}` : "");
 
   if (!countriesShown && !closedRows.length) {
     container.innerHTML = `<div class="empty-state">No companies match these filters.</div>`;
