@@ -243,8 +243,28 @@
   .company-row { grid-template-columns: 1fr auto auto auto auto; }
   .company-country { color: var(--abn-muted); font-size: 0.7rem; }
   .closed-card .company-name { color: var(--abn-muted); }
-  .lost-card .company-name { color: #b23b3b; }
-  .lost-card .card-name { color: #b23b3b; }
+  /* Closed + Lost: same place, own look */
+  .grid-divider { grid-column: 1 / -1; display:flex; align-items:center; gap:12px; margin: 10px 0 -4px;
+    font-family: var(--font-heading); font-size: 0.72rem; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--abn-muted); }
+  .grid-divider::after { content:""; flex:1; height:1px; background:#dbe3e7; }
+  .status-card { box-shadow:none; border-top-width:0 !important; }
+  .status-card .card-icon { width:20px; height:20px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+    font-size:11px; font-weight:700; color:white; flex-shrink:0; }
+  .status-card .company-status, .status-card .days-tag, .status-card .src-tag { display:none; }
+  .status-card .company-row { grid-template-columns: 1fr auto; }
+  .status-card .company-country { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:9px; font-size:0.66rem; }
+  .closed-card { background:#f7f9fa; border:1.5px dashed #b9c4ca; }
+  .closed-card .card-header { background:#eef2f4; border-bottom:1px dashed #cfd8dc; }
+  .closed-card .card-name { color:#5b6b73; }
+  .closed-card .card-icon { background:#8f9ca3; }
+  .closed-card .company-country { background:#e3e9ec; color:#5b6b73; }
+  .lost-card { background:#fff7f7; border:1.5px solid #f2bcb9; }
+  .lost-card .card-header { background:#fde9e8; border-bottom:1px solid #f6cfcc; }
+  .lost-card .card-name, .lost-card .company-name { color:#b23b3b; }
+  .lost-card .card-icon { background:#d9534f; }
+  .lost-card .card-count { background:#f9d4d2; color:#b23b3b; }
+  .lost-card .company-row:hover { background:#fdeeee; }
+  .lost-card .company-country { background:#fbdedc; color:#a33a37; }
   .days-tag { font-size: 0.66rem; white-space: nowrap; padding: 1px 6px; border-radius: 8px; }
   .days-tag.ok { color: #2e8b57; background: #eaf7ef; }
   .days-tag.soon { color: #c77700; background: #fff3e0; }
@@ -940,7 +960,7 @@ function companyRowHtml(r, extra) {
     ? `<span class="badge" style="color:${PHASE_COLORS[r.phase]}">Phase ${r.phase}</span>`
     : `<span class="badge closed">—</span>`;
   return `<div class="company-row">
-    <span class="company-name" title="${escapeAttr(r.company)}">${escapeHtml(r.company)}${extra ? ` <span class="company-country">· ${escapeHtml(extra)}</span>` : ""}</span>
+    <span class="company-name" title="${escapeAttr(r.company)}">${escapeHtml(r.company)}${extra ? `<span class="company-country">${escapeHtml(extra)}</span>` : ""}</span>
     ${r.source
       ? `<span class="src-tag ${r.source.toLowerCase()}" title="${escapeAttr(r.campaign || r.source)}">${r.source}</span>`
       : `<span class="src-tag unknown">—</span>`}
@@ -993,12 +1013,12 @@ function renderCards() {
   if (closedRows.length) {
     totalVisible += closedRows.length;
     const card = document.createElement("div");
-    card.className = "country-card closed-card";
-    card.style.borderTopColor = "#9aa5ab";
+    if (!container.querySelector(".grid-divider")) container.insertAdjacentHTML("beforeend", `<div class="grid-divider">Out of the pipeline</div>`);
+    card.className = "country-card status-card closed-card";
     card.innerHTML = `
       <div class="card-header">
         <div class="card-title">
-          <span class="card-swatch" style="background:#9aa5ab"></span>
+          <span class="card-icon">✓</span>
           <span class="card-name">Closed</span>
           <span class="card-expand" title="Expand">⤢</span>
         </div>
@@ -1012,12 +1032,12 @@ function renderCards() {
     (!search || r.company.toLowerCase().includes(search) || r.country.toLowerCase().includes(search)));
   if (lostRows.length) {
     const card = document.createElement("div");
-    card.className = "country-card closed-card lost-card";
-    card.style.borderTopColor = "#d9534f";
+    if (!container.querySelector(".grid-divider")) container.insertAdjacentHTML("beforeend", `<div class="grid-divider">Out of the pipeline</div>`);
+    card.className = "country-card status-card lost-card";
     card.innerHTML = `
       <div class="card-header">
         <div class="card-title">
-          <span class="card-swatch" style="background:#d9534f"></span>
+          <span class="card-icon">✕</span>
           <span class="card-name">Lost projects</span>
           <span class="card-expand" title="Expand">⤢</span>
         </div>
